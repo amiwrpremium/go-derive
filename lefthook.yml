@@ -1,7 +1,7 @@
 # Lefthook — git hooks for go-derive.
 #
 # Install once:
-#   brew install lefthook   # or: go install github.com/evilmartians/lefthook@latest
+#   brew install lefthook   # or: go install github.com/evilmartians/lefthook/v2@latest
 #   lefthook install
 #
 # Run a hook on demand without committing:

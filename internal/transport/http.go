@@ -122,7 +122,7 @@ func (t *HTTPTransport) Call(ctx context.Context, method string, params, out any
 
 	// Derive routes by URL path, not by JSON-RPC method field. Each call
 	// must POST to `<base>/<method>` (e.g. `<base>/public/get_time`).
-	fullURL, err := url.JoinPath(t.url, method)
+	fullURL, err := url.JoinPath(t.url, method) // #nosec G125 -- method is an internal RPC route like "public/get_time"; escaping its '/' breaks routing
 	if err != nil {
 		return &derrors.ConnectionError{Op: "build url", Err: err}
 	}
