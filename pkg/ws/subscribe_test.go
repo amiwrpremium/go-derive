@@ -1,9 +1,11 @@
 package ws_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 
@@ -822,4 +824,43 @@ func TestSubscriptionAll_OnSubscribeInto(t *testing.T) {
 		got = append(got, v)
 	}
 	assert.Equal(t, []int{7, 8, 9}, got)
+}
+
+// stackContains reports whether any goroutine's stack mentions fn.
+func stackContains(fn string) bool {
+	buf := make([]byte, 1<<16)
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			return bytes.Contains(buf[:n], []byte(fn))
+		}
+		buf = make([]byte, 2*len(buf))
+	}
+}
+
+// TestSubscribe_Block_CloseUnblocksPump: under the Block policy the pump
+// waits for room in the typed channel. Close must free it; it used to stay
+// blocked forever when nobody read the channel again.
+func TestSubscribe_Block_CloseUnblocksPump(t *testing.T) {
+	srv := testutil.NewMockWSServer()
+	defer srv.Close()
+	c := newWSClient(t, srv, false)
+	require.NoError(t, c.Connect(context.Background()))
+	defer func() { _ = c.Close() }()
+
+	out := make(chan int) // never read, so the pump blocks on the first event
+	sub, err := ws.SubscribeInto(context.Background(), c, "trades.BLOCK", decodeInt, out,
+		ws.WithDropPolicy(ws.Block),
+	)
+	require.NoError(t, err)
+	require.True(t, srv.WaitSubscribed("trades.BLOCK", time.Second))
+
+	const frame = "ws.(*Subscription[...]).deliver"
+	srv.Notify("trades.BLOCK", 1)
+	require.Eventually(t, func() bool { return stackContains(frame) },
+		2*time.Second, 10*time.Millisecond, "pump never blocked in deliver")
+
+	require.NoError(t, sub.Close())
+	require.Eventually(t, func() bool { return !stackContains(frame) },
+		2*time.Second, 10*time.Millisecond, "pump still blocked in deliver after Close")
 }

@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -40,7 +41,8 @@ type WSConfig struct {
 	// MaxReadSize is the maximum frame size accepted from the server.
 	MaxReadSize int64
 	// Reconnect, if true, runs a reconnect loop with exponential backoff after
-	// the connection drops. Subscriptions are restored automatically.
+	// the connection drops. Subscriptions are restored automatically. If
+	// false, a drop ends every subscription with the connection error.
 	Reconnect bool
 	// PostDialHook is invoked right after a successful redial, before
 	// resubscribe — used internally to replay public/login so that
@@ -61,16 +63,29 @@ type pendingCall struct {
 	err chan error
 }
 
-// wsSub is the in-transport subscription record.
+// unsubscribeTimeout bounds the unsubscribe RPC that wsSub.Close sends.
+const unsubscribeTimeout = 5 * time.Second
+
+// errTransportClosed is wrapped in the error Connect returns after Close.
+var errTransportClosed = errors.New("transport closed")
+
+// wsSub is one subscriber's handle on a server-side channel.
+//
+// Every Subscribe call gets its own handle, with its own decoder and
+// buffers. Handles on the same channel share one server-side subscription,
+// which is dropped when the last of them closes.
 type wsSub struct {
+	t       *WSTransport
 	channel string
 	decode  Decoder
 	updates chan any
 	errors  chan error
-	closed  chan struct{}
-	once    sync.Once
-	err     error
-	errMu   sync.Mutex
+
+	// mu guards done and err, and is held while sending so that finish
+	// never closes updates or errors under a concurrent send.
+	mu   sync.Mutex
+	done bool
+	err  error
 }
 
 // WSTransport is a JSON-RPC + subscription transport over a single WebSocket.
@@ -88,12 +103,22 @@ type WSTransport struct {
 	mu      sync.Mutex
 	conn    *websocket.Conn
 	pending map[uint64]*pendingCall
-	subs    map[string]*wsSub
+	// subs holds the open handles per channel. The slices are copy-on-write
+	// for removals so dispatchNotification can iterate one without t.mu.
+	subs    map[string][]*wsSub
 	writeQ  chan []byte
 	stopCh  chan struct{}
 	pongCh  chan struct{}
 	rootCtx context.Context
 	cancel  context.CancelFunc
+	// closed is set by Close and never cleared: a closed transport does
+	// not reconnect and cannot be connected again.
+	closed bool
+
+	// life is cancelled by Close. The reconnect loop derives its contexts
+	// from it and exits when it is done.
+	life       context.Context
+	lifeCancel context.CancelFunc
 }
 
 // NewWS builds a [WSTransport] but does not yet dial. Call Connect.
@@ -107,18 +132,26 @@ func NewWS(cfg WSConfig) (*WSTransport, error) {
 	if cfg.MaxReadSize == 0 {
 		cfg.MaxReadSize = 8 << 20 // 8 MiB
 	}
+	life, lifeCancel := context.WithCancel(context.Background())
 	return &WSTransport{
-		cfg:     cfg,
-		idgen:   jsonrpc.NewIDGen(),
-		pending: make(map[uint64]*pendingCall),
-		subs:    make(map[string]*wsSub),
+		cfg:        cfg,
+		idgen:      jsonrpc.NewIDGen(),
+		pending:    make(map[uint64]*pendingCall),
+		subs:       make(map[string][]*wsSub),
+		life:       life,
+		lifeCancel: lifeCancel,
 	}, nil
 }
 
 // Connect dials the WebSocket and starts the read/write/ping loops.
-// It returns when the handshake is complete or fails.
+// It returns when the handshake is complete or fails. Connect after
+// [WSTransport.Close] returns a *derrors.ConnectionError.
 func (t *WSTransport) Connect(ctx context.Context) error {
 	t.mu.Lock()
+	if t.closed {
+		t.mu.Unlock()
+		return &derrors.ConnectionError{Op: "ws connect", Err: errTransportClosed}
+	}
 	if t.conn != nil {
 		t.mu.Unlock()
 		return derrors.ErrAlreadyConnected
@@ -179,6 +212,14 @@ func (t *WSTransport) dial(ctx context.Context) error {
 	})
 
 	t.mu.Lock()
+	if t.closed {
+		// Close ran while we were dialling (the reconnect loop can race
+		// with it). Drop the new socket rather than reviving the transport.
+		t.mu.Unlock()
+		cancel()
+		_ = c.Close()
+		return &derrors.ConnectionError{Op: "ws dial", Err: errTransportClosed}
+	}
 	t.conn = c
 	t.writeQ = wq
 	t.stopCh = stop
@@ -239,6 +280,10 @@ func (t *WSTransport) Call(ctx context.Context, method string, params, out any) 
 
 	select {
 	case wq <- body:
+	case err := <-pc.err:
+		// The connection failed or was closed before the frame was queued;
+		// the write pump may be gone, so don't wait for room in wq.
+		return err
 	case <-ctx.Done():
 		t.mu.Lock()
 		delete(t.pending, id)
@@ -257,22 +302,27 @@ func (t *WSTransport) Call(ctx context.Context, method string, params, out any) 
 	}
 }
 
-// Subscribe sends a subscribe RPC and returns a Subscription.
+// Subscribe returns a new handle on channel. The first handle on a channel
+// sends the subscribe RPC; later ones share that server-side subscription
+// and send nothing. Each handle has its own decoder and buffers.
 func (t *WSTransport) Subscribe(ctx context.Context, channel string, decode Decoder) (Subscription, error) {
-	t.mu.Lock()
-	if existing, ok := t.subs[channel]; ok {
-		t.mu.Unlock()
-		return existing, nil
-	}
 	sub := &wsSub{
+		t:       t,
 		channel: channel,
 		decode:  decode,
 		updates: make(chan any, 256),
 		errors:  make(chan error, 16),
-		closed:  make(chan struct{}),
 	}
-	t.subs[channel] = sub
+	t.mu.Lock()
+	joined := len(t.subs[channel]) > 0
+	t.subs[channel] = append(t.subs[channel], sub)
 	t.mu.Unlock()
+	if joined {
+		// The server already has the channel, or the first handle's
+		// subscribe RPC is in flight. If that RPC fails, the failure path
+		// below ends this handle as well.
+		return sub, nil
+	}
 
 	var resp struct {
 		Status               map[string]string `json:"status"`
@@ -280,11 +330,40 @@ func (t *WSTransport) Subscribe(ctx context.Context, channel string, decode Deco
 	}
 	if err := t.Call(ctx, "subscribe", map[string]any{"channels": []string{channel}}, &resp); err != nil {
 		t.mu.Lock()
-		delete(t.subs, channel)
+		handles := t.subs[channel]
+		if slices.Contains(handles, sub) {
+			delete(t.subs, channel)
+		} else {
+			// Close or a dropped connection has already ended them.
+			handles = nil
+		}
 		t.mu.Unlock()
+		// None of these handles has a server-side subscription, including
+		// any that joined while the RPC was in flight.
+		for _, h := range handles {
+			h.finish(err)
+		}
 		return nil, err
 	}
 	return sub, nil
+}
+
+// removeSubLocked drops s from t.subs and reports whether it was the
+// channel's last open handle. t.mu must be held.
+func (t *WSTransport) removeSubLocked(s *wsSub) (last bool) {
+	handles := t.subs[s.channel]
+	i := slices.Index(handles, s)
+	if i < 0 {
+		return false
+	}
+	if len(handles) == 1 {
+		delete(t.subs, s.channel)
+		return true
+	}
+	// Build a new slice instead of shifting in place: dispatchNotification
+	// may be iterating the old one without holding t.mu.
+	t.subs[s.channel] = slices.Concat(handles[:i], handles[i+1:])
+	return false
 }
 
 // Channel returns the underlying server channel name.
@@ -300,31 +379,76 @@ func (s *wsSub) Errors() <-chan error { return s.errors }
 
 // Err returns the terminal subscription error, if any.
 func (s *wsSub) Err() error {
-	s.errMu.Lock()
-	defer s.errMu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return s.err
 }
 
-// Close signals the subscription as done. The transport will issue an
-// unsubscribe RPC best-effort.
+// Close ends this handle: Updates and Errors close and Err stays nil. If
+// it was the channel's last open handle, Close also removes the channel
+// from the transport, so a reconnect won't resubscribe it, and sends the
+// server an unsubscribe RPC, waiting up to unsubscribeTimeout for the
+// reply. The RPC is best-effort; its error is not returned. Idempotent.
 func (s *wsSub) Close() error {
-	s.once.Do(func() {
-		close(s.closed)
-	})
+	if !s.finish(nil) {
+		return nil
+	}
+	s.t.mu.Lock()
+	last := s.t.removeSubLocked(s)
+	s.t.mu.Unlock()
+	if !last {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(s.t.life, unsubscribeTimeout)
+	defer cancel()
+	_ = s.t.Call(ctx, "unsubscribe", map[string]any{"channels": []string{s.channel}}, nil)
 	return nil
 }
 
-func (s *wsSub) finish(err error) {
-	s.errMu.Lock()
-	if s.err == nil {
-		s.err = err
+// finish ends the handle: Err reports err (nil for a clean close) and
+// Updates and Errors close. It reports whether this call ended the
+// handle; later calls change nothing.
+func (s *wsSub) finish(err error) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.done {
+		return false
 	}
-	s.errMu.Unlock()
-	s.once.Do(func() {
-		close(s.closed)
-		close(s.updates)
-		close(s.errors)
-	})
+	s.done = true
+	s.err = err
+	close(s.updates)
+	close(s.errors)
+	return true
+}
+
+// send hands v to the subscriber without blocking the read pump. If the
+// buffer is full v is dropped, matching pkg/ws.DropNewest at the layer
+// above; callers that need every update should drain faster or ask for a
+// larger buffer there. Values for an ended handle are discarded.
+func (s *wsSub) send(v any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.done {
+		return
+	}
+	select {
+	case s.updates <- v:
+	default:
+	}
+}
+
+// sendErr is send for decoder errors. They are observability data, not
+// load-bearing, so a full buffer drops them too.
+func (s *wsSub) sendErr(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.done {
+		return
+	}
+	select {
+	case s.errors <- err:
+	default:
+	}
 }
 
 // readPump reads frames and dispatches them to either pending RPCs or
@@ -389,30 +513,15 @@ func (t *WSTransport) dispatchNotification(data []byte) {
 		return
 	}
 	t.mu.Lock()
-	sub, ok := t.subs[p.Channel]
+	handles := t.subs[p.Channel]
 	t.mu.Unlock()
-	if !ok {
-		return
-	}
-	val, err := sub.decode(p.Data)
-	if err != nil {
-		select {
-		case sub.errors <- err:
-		case <-sub.closed:
-		default:
-			// Errors buffer full — drop. Decoder errors are
-			// observability data, not load-bearing; the read pump
-			// must not block on a stalled error consumer.
+	for _, sub := range handles {
+		val, err := sub.decode(p.Data)
+		if err != nil {
+			sub.sendErr(err)
+			continue
 		}
-		return
-	}
-	select {
-	case sub.updates <- val:
-	case <-sub.closed:
-	default:
-		// Buffer full — drop newest, matching pkg/ws.DropNewest at
-		// the layer above. Callers that care about every update
-		// should pass a larger buffer or drain faster.
+		sub.send(val)
 	}
 }
 
@@ -480,7 +589,8 @@ func (t *WSTransport) pingPump(conn *websocket.Conn, pong chan struct{}, stop ch
 }
 
 // failConnection tears down the current connection and notifies pending RPCs.
-// If reconnect is enabled, the reconnect loop will pick up from here.
+// If reconnect is enabled, the reconnect loop will pick up from here and
+// restore the subscriptions; otherwise they end with the connection error.
 func (t *WSTransport) failConnection(cause error) {
 	t.mu.Lock()
 	if t.conn == nil {
@@ -489,6 +599,11 @@ func (t *WSTransport) failConnection(cause error) {
 	}
 	pending := t.pending
 	t.pending = make(map[uint64]*pendingCall)
+	var subs map[string][]*wsSub
+	if !t.cfg.Reconnect {
+		subs = t.subs
+		t.subs = make(map[string][]*wsSub)
+	}
 	conn := t.conn
 	t.conn = nil
 	stop := t.stopCh
@@ -512,6 +627,11 @@ func (t *WSTransport) failConnection(cause error) {
 	for _, pc := range pending {
 		pc.err <- wErr
 	}
+	for _, handles := range subs {
+		for _, s := range handles {
+			s.finish(wErr)
+		}
+	}
 	if conn != nil {
 		// Send a courteous close frame, then drop the conn.
 		_ = conn.WriteControl(websocket.CloseMessage,
@@ -525,30 +645,36 @@ func (t *WSTransport) failConnection(cause error) {
 // successful redial it runs the configured PostDialHook (re-login),
 // then resubscribe, then the user-facing OnReconnect callback with
 // the joined error from the two prior steps. OnReconnect fires
-// exactly once per cycle.
+// exactly once per cycle. The loop exits when Close is called.
 func (t *WSTransport) reconnectLoop() {
 	bo := retry.NewBackoff()
 	for {
 		t.mu.Lock()
+		closed := t.closed
 		connected := t.conn != nil
 		// Snapshot the callbacks under the lock so a concurrent
 		// SetPostDialHook / SetOnReconnect can't race with the read.
 		postHook := t.cfg.PostDialHook
 		userCB := t.cfg.OnReconnect
 		t.mu.Unlock()
+		if closed {
+			return
+		}
 		if !connected {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			if err := t.dial(ctx); err != nil {
-				cancel()
-				time.Sleep(bo.Next())
+			ctx, cancel := context.WithTimeout(t.life, 30*time.Second)
+			err := t.dial(ctx)
+			cancel()
+			if err != nil {
+				if !t.sleep(bo.Next()) {
+					return
+				}
 				continue
 			}
-			cancel()
 			bo.Reset()
 
 			var postErr error
 			if postHook != nil {
-				cctx, ccancel := context.WithTimeout(context.Background(), 30*time.Second)
+				cctx, ccancel := context.WithTimeout(t.life, 30*time.Second)
 				postErr = postHook(cctx, t)
 				ccancel()
 			}
@@ -558,11 +684,27 @@ func (t *WSTransport) reconnectLoop() {
 			// partial-recovery state via the joined error.
 			resubErr := t.resubscribe()
 
-			if userCB != nil {
+			// Skip the callback if Close ran mid-cycle.
+			if userCB != nil && t.life.Err() == nil {
 				userCB(errors.Join(postErr, resubErr))
 			}
 		}
-		time.Sleep(time.Second)
+		if !t.sleep(time.Second) {
+			return
+		}
+	}
+}
+
+// sleep waits for d and returns true, or returns false as soon as Close
+// is called.
+func (t *WSTransport) sleep(d time.Duration) bool {
+	tm := time.NewTimer(d)
+	defer tm.Stop()
+	select {
+	case <-tm.C:
+		return true
+	case <-t.life.Done():
+		return false
 	}
 }
 
@@ -579,16 +721,23 @@ func (t *WSTransport) resubscribe() error {
 	if len(channels) == 0 {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.life, 30*time.Second)
 	defer cancel()
 	return t.Call(ctx, "subscribe", map[string]any{"channels": channels}, nil)
 }
 
-// Close terminates the connection and unblocks any pumps.
+// Close terminates the connection, fails in-flight calls with a
+// *derrors.ConnectionError wrapping derrors.ErrSubscriptionClosed, ends
+// every subscription with derrors.ErrSubscriptionClosed and stops the
+// reconnect loop. Close is terminal: a later Connect returns an error.
+// Calling Close again does nothing.
 func (t *WSTransport) Close() error {
 	t.mu.Lock()
+	t.closed = true
 	subs := t.subs
-	t.subs = make(map[string]*wsSub)
+	t.subs = make(map[string][]*wsSub)
+	pending := t.pending
+	t.pending = make(map[uint64]*pendingCall)
 	conn := t.conn
 	t.conn = nil
 	stop := t.stopCh
@@ -597,6 +746,8 @@ func (t *WSTransport) Close() error {
 	t.cancel = nil
 	t.mu.Unlock()
 
+	// Stop the reconnect loop and anything it is waiting on.
+	t.lifeCancel()
 	if cancel != nil {
 		cancel()
 	}
@@ -607,8 +758,14 @@ func (t *WSTransport) Close() error {
 			close(stop)
 		}
 	}
-	for _, s := range subs {
-		s.finish(derrors.ErrSubscriptionClosed)
+	closeErr := &derrors.ConnectionError{Op: "ws close", Err: derrors.ErrSubscriptionClosed}
+	for _, pc := range pending {
+		pc.err <- closeErr
+	}
+	for _, handles := range subs {
+		for _, s := range handles {
+			s.finish(derrors.ErrSubscriptionClosed)
+		}
 	}
 	if conn != nil {
 		// Best-effort close-frame + drop. closeWatcher may already have

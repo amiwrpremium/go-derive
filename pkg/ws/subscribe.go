@@ -306,8 +306,9 @@ func (s *Subscription[T]) yieldTerminalErr(yield func(T, error) bool) {
 	}
 }
 
-// Close ends the subscription, sends an unsubscribe RPC best-effort, and
-// signals the pump goroutines to exit. Idempotent.
+// Close ends the subscription and signals the pump goroutines to exit.
+// If no other subscription on the client is open on the same channel, it
+// also sends an unsubscribe RPC, best-effort. Idempotent.
 func (s *Subscription[T]) Close() error {
 	s.markDone()
 	return s.raw.Close()
@@ -383,7 +384,12 @@ func (s *Subscription[T]) deliver(v T) {
 			}
 		}
 	case Block:
-		s.typed <- v
+		// Wait for room, but give up once the subscription ends so a
+		// reader that stopped reading can't strand the pump.
+		select {
+		case s.typed <- v:
+		case <-s.done:
+		}
 	default: // DropNewest
 		select {
 		case s.typed <- v:

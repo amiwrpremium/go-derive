@@ -140,14 +140,19 @@ Each `Subscription[T]` has a default 256-event buffer. Tune it via
 ## Subscribing twice to the same channel
 
 Calling any `Subscribe*` method twice with the same channel name on
-the same client returns the *same* underlying subscription — no
-extra RPC is issued. This is a feature: it lets independent
-components in the same process share a stream cheaply.
+the same client shares one server-side subscription — no extra RPC
+is issued. Each call still gets its own `Subscription`, with its own
+buffer and decoder, and each one receives every event. This is a
+feature: it lets independent components in the same process share a
+stream cheaply.
 
 ## Unsubscribing
 
-`sub.Close()` issues an unsubscribe RPC best-effort and drains the
-typed channel. Idempotent — calling it twice is harmless.
+`sub.Close()` ends that subscription and closes its typed channel.
+Other subscriptions on the same channel keep running; when the last
+one closes, the client sends the server an unsubscribe RPC
+(best-effort) and stops restoring the channel after reconnects.
+Idempotent — calling it twice is harmless.
 
 ## See also
 
