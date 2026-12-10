@@ -15,8 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Match ci.yml — patched 1.25 stdlib for GO-2026-4971 / GO-2026-4918.
-  GO_VERSION: '1.25.10'
+  # Match ci.yml.
+  # renovate: datasource=golang-version depName=go
+  GO_VERSION: '1.27.5'
 
 jobs:
   golangci-lint:
@@ -34,7 +35,9 @@ jobs:
           cache: true
       - uses: golangci/golangci-lint-action@82606bf257cbaff209d206a39f5134f0cfbfd2ee # v9.2.1
         with:
-          version: latest
+          # Pinned rather than `latest`: a new linter release (e.g. gosec
+          # rule G125 in v2.16.0) otherwise breaks every open PR at once.
+          version: v2.16.0
           args: --timeout=5m
 
   staticcheck:
@@ -52,9 +55,9 @@ jobs:
           cache: true
       - name: Install staticcheck
         # renovate: datasource=go depName=honnef.co/go/tools
-        # Upstream publishes both calver (`2026.1`) and semver (`v0.7.0`)
-        # tags pointing at the same commit. We use the semver form so
+        # Upstream publishes both calver (e.g. `2026.1`) and semver (e.g.
+        # `v0.7.0`) tags pointing at the same commit. We use the semver form so
         # OpenSSF Scorecard's PinnedDependencies check accepts it — its
         # regex requires a `v`-prefixed semver or a 40-char SHA.
-        run: go install honnef.co/go/tools/cmd/staticcheck@v0.7.0
+        run: go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
       - run: staticcheck ./...

@@ -64,7 +64,7 @@ tools:
 	$(GO) install golang.org/x/tools/cmd/goimports@latest
 	$(GO) install golang.org/x/vuln/cmd/govulncheck@latest
 	$(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-	$(GO) install github.com/evilmartians/lefthook@latest
+	$(GO) install github.com/evilmartians/lefthook/v2@latest
 	$(GO) install github.com/rhysd/actionlint/cmd/actionlint@latest
 	$(GO) install github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker@latest
 	@command -v markdownlint-cli2 >/dev/null 2>&1 || echo "Note: markdownlint-cli2 needs Node — run 'npm i -g markdownlint-cli2'"
