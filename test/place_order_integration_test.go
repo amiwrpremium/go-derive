@@ -49,7 +49,7 @@ func TestPrivate_PlaceAndCancelOrder_REST(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	tk, err := c.GetTicker(ctx, env.instrument)
+	tk, err := c.GetTicker(ctx, types.TickerQuery{Name: env.instrument})
 	require.NoError(t, err)
 
 	in := types.PlaceOrderInput{
@@ -64,12 +64,13 @@ func TestPrivate_PlaceAndCancelOrder_REST(t *testing.T) {
 		MaxFee:         types.MustDecimal("10"),
 		Label:          "go-derive-integration",
 	}
-	order, err := c.PlaceOrder(ctx, in)
+	order, _, err := c.PlaceOrder(ctx, in)
 	require.NoError(t, err, "PlaceOrder")
 	require.NotEmpty(t, order.OrderID)
 	assert.Equal(t, enums.DirectionBuy, order.Direction)
 
-	require.NoError(t, c.CancelOrder(ctx, env.instrument, order.OrderID))
+	_, err = c.CancelOrder(ctx, types.CancelOrderInput{InstrumentName: env.instrument, OrderID: order.OrderID})
+	require.NoError(t, err)
 }
 
 func TestPrivate_PlaceAndCancelOrder_WS(t *testing.T) {
@@ -80,7 +81,7 @@ func TestPrivate_PlaceAndCancelOrder_WS(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	tk, err := c.GetTicker(ctx, env.instrument)
+	tk, err := c.GetTicker(ctx, types.TickerQuery{Name: env.instrument})
 	require.NoError(t, err)
 
 	in := types.PlaceOrderInput{
@@ -94,11 +95,12 @@ func TestPrivate_PlaceAndCancelOrder_WS(t *testing.T) {
 		MaxFee:         types.MustDecimal("10"),
 		Label:          "go-derive-integration-ws",
 	}
-	order, err := c.PlaceOrder(ctx, in)
+	order, _, err := c.PlaceOrder(ctx, in)
 	require.NoError(t, err)
 	require.NotEmpty(t, order.OrderID)
 
-	require.NoError(t, c.CancelOrder(ctx, env.instrument, order.OrderID))
+	_, err = c.CancelOrder(ctx, types.CancelOrderInput{InstrumentName: env.instrument, OrderID: order.OrderID})
+	require.NoError(t, err)
 }
 
 func TestPrivate_OrderEventsArrive(t *testing.T) {
@@ -113,7 +115,7 @@ func TestPrivate_OrderEventsArrive(t *testing.T) {
 	require.NoError(t, err)
 	defer sub.Close()
 
-	tk, err := c.GetTicker(ctx, env.instrument)
+	tk, err := c.GetTicker(ctx, types.TickerQuery{Name: env.instrument})
 	require.NoError(t, err)
 
 	in := types.PlaceOrderInput{
@@ -127,9 +129,11 @@ func TestPrivate_OrderEventsArrive(t *testing.T) {
 		MaxFee:         types.MustDecimal("10"),
 		Label:          "go-derive-integration-events",
 	}
-	order, err := c.PlaceOrder(ctx, in)
+	order, _, err := c.PlaceOrder(ctx, in)
 	require.NoError(t, err)
-	defer func() { _ = c.CancelOrder(ctx, env.instrument, order.OrderID) }()
+	defer func() {
+		_, _ = c.CancelOrder(ctx, types.CancelOrderInput{InstrumentName: env.instrument, OrderID: order.OrderID})
+	}()
 
 	// Wait for the order event to flow through the subscription.
 	deadline := time.After(20 * time.Second)
