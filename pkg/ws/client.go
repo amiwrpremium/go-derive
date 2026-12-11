@@ -164,10 +164,12 @@ func (c *Client) installReconnectLogin() {
 // [github.com/amiwrpremium/go-derive/pkg/errors.ConnectionError].
 func (c *Client) Connect(ctx context.Context) error { return c.wt.Connect(ctx) }
 
-// Close terminates the WebSocket, unblocks any in-flight calls with
-// [github.com/amiwrpremium/go-derive/pkg/errors.ErrSubscriptionClosed], and
-// stops the pump goroutines. Close is idempotent. The Client is unusable
-// after Close.
+// Close terminates the WebSocket, unblocks any in-flight calls with a
+// [github.com/amiwrpremium/go-derive/pkg/errors.ConnectionError] wrapping
+// [github.com/amiwrpremium/go-derive/pkg/errors.ErrSubscriptionClosed],
+// ends every subscription, and stops the pump and reconnect goroutines.
+// Close is idempotent. The Client is unusable after Close: a later
+// Connect returns an error.
 func (c *Client) Close() error { return c.wt.Close() }
 
 // IsConnected reports whether the underlying socket is currently open.

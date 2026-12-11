@@ -17,7 +17,7 @@ import (
 )
 
 // TestWSTransport_SubscribeIdempotent ensures Subscribe to the same channel
-// twice returns the same handle without re-issuing the RPC.
+// twice succeeds on the shared server-side subscription.
 func TestWSTransport_SubscribeIdempotent(t *testing.T) {
 	srv := testutil.NewMockWSServer()
 	defer srv.Close()
