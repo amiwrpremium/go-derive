@@ -73,8 +73,10 @@ type Subscription interface {
 	// be dropped rather than blocking the read pump.
 	Errors() <-chan error
 
-	// Close terminates the subscription and best-effort sends an
-	// unsubscribe RPC to the server.
+	// Close terminates the subscription: Updates and Errors close and
+	// Err returns nil. If no other subscription is open on the same
+	// channel, Close also sends the server an unsubscribe RPC,
+	// best-effort.
 	Close() error
 
 	// Err returns the terminal error after [Subscription.Updates] is
@@ -89,5 +91,7 @@ type Subscription interface {
 type Subscriber interface {
 	// Subscribe registers a server-side channel and returns a
 	// [Subscription] whose Updates yield values produced by decode.
+	// Each call returns its own Subscription; calls for the same
+	// channel share one server-side subscription.
 	Subscribe(ctx context.Context, channel string, decode Decoder) (Subscription, error)
 }
