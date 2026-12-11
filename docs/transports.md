@@ -46,7 +46,7 @@ c, _ := derive.NewClient(
 defer c.Close()
 
 // REST for setup
-insts, _ := c.REST.GetInstruments(ctx, "BTC", enums.InstrumentTypePerp)
+insts, _ := c.REST.GetInstruments(ctx, types.InstrumentsQuery{Currency: "BTC", Kind: enums.InstrumentTypePerp})
 
 // WS for streaming
 _ = c.WS.Login(ctx)

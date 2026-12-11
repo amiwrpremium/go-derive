@@ -46,7 +46,7 @@ func TestPublic_GetInstruments_BTCPerps(t *testing.T) {
 	ctx, cancel := withTimeout(t)
 	defer cancel()
 
-	insts, err := c.GetInstruments(ctx, "BTC", enums.InstrumentTypePerp)
+	insts, err := c.GetInstruments(ctx, types.InstrumentsQuery{Currency: "BTC", Kind: enums.InstrumentTypePerp})
 	require.NoError(t, err)
 	require.NotEmpty(t, insts, "Derive testnet should have at least one BTC perp")
 	for _, in := range insts {
@@ -60,7 +60,7 @@ func TestPublic_GetTicker(t *testing.T) {
 	ctx, cancel := withTimeout(t)
 	defer cancel()
 
-	tk, err := c.GetTicker(ctx, env.instrument)
+	tk, err := c.GetTicker(ctx, types.TickerQuery{Name: env.instrument})
 	require.NoError(t, err, "ticker for %s", env.instrument)
 
 	assert.Equal(t, env.instrument, tk.InstrumentName)
@@ -84,7 +84,7 @@ func TestPublic_GetTradeHistory(t *testing.T) {
 	ctx, cancel := withTimeout(t)
 	defer cancel()
 
-	trades, page, err := c.GetPublicTradeHistory(ctx, env.instrument, types.PageRequest{PageSize: 10})
+	trades, page, err := c.GetPublicTradeHistory(ctx, types.PublicTradeHistoryQuery{InstrumentName: env.instrument}, types.PageRequest{PageSize: 10})
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, page.Count, 0)
 	for _, tr := range trades {

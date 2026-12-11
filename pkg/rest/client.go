@@ -18,7 +18,7 @@
 // JSON-RPC method as a regular Go method:
 //
 //	c, _ := rest.New(rest.WithMainnet(), rest.WithSigner(s), rest.WithSubaccount(123))
-//	instruments, _ := c.GetInstruments(ctx, "BTC", enums.InstrumentTypePerp)
+//	instruments, _ := c.GetInstruments(ctx, types.InstrumentsQuery{Currency: "BTC", Kind: enums.InstrumentTypePerp})
 //	c.PlaceOrder(ctx, types.PlaceOrderInput{...})
 //
 // # Errors

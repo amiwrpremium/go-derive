@@ -72,7 +72,7 @@ func TestPrivate_GetTradeHistory(t *testing.T) {
 	ctx, cancel := withTimeout(t)
 	defer cancel()
 
-	_, page, err := c.GetTradeHistory(ctx, types.PageRequest{PageSize: 10})
+	_, page, err := c.GetTradeHistory(ctx, types.TradeHistoryQuery{}, types.PageRequest{PageSize: 10})
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, page.Count, 0)
 }

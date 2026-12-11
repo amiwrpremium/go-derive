@@ -48,7 +48,10 @@ func TestWS_BalancesSubscribe(t *testing.T) {
 	select {
 	case bal, ok := <-sub.Updates():
 		require.True(t, ok)
-		assert.Equal(t, env.subaccount, bal.SubaccountID)
+		// The channel is per-subaccount, so entries carry no subaccount id.
+		for _, u := range bal {
+			assert.NotEmpty(t, u.Name)
+		}
 	case <-ctx.Done():
 		t.Skip("no balance snapshot within 15s — channel may only emit on changes")
 	}
