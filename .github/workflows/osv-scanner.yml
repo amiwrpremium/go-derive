@@ -33,9 +33,12 @@ jobs:
       security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
+      # No `--skip-git`: osv-scanner v2 removed that flag (git-root
+      # scanning is now opt-in via `--include-git-root`). The reusable
+      # workflow fails the job when the scanner rejects its arguments,
+      # rather than reporting zero findings.
       scan-args: |-
         --recursive
-        --skip-git
         ./
 
   scan-scheduled:
@@ -46,7 +49,7 @@ jobs:
       security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
+      # Same arguments as scan-pr above.
       scan-args: |-
         --recursive
-        --skip-git
         ./
