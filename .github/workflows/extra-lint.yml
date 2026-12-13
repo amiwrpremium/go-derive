@@ -81,6 +81,12 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: editorconfig-checker/action-editorconfig-checker@51f63319f592f97930c73d9c46184d20bd206393 # v3.0.0
+        # Pin the core binary. Action v3 defaults `version` to `latest`,
+        # so an unpinned core would download whatever release is newest
+        # on every run. This is a required check, so a breaking core
+        # release would turn every PR red.
+        with:
+          version: v4.0.2
       - run: editorconfig-checker -config .editorconfig-checker.json
 
   typos:
