@@ -113,7 +113,7 @@ The full catalogue of server-side codes lives in
 | Fuzz test functions | 10 |
 | Runnable example programs | 200+, one per documented method/channel under `examples/` |
 | Integration test files | 7 under `test/`, gated by `-tags=integration` |
-| CI workflows | 24 (ci, lint, extra-lint, codeql, gosec, semgrep, codacy, scorecard, osv-scanner, trivy, gitleaks, trufflehog, dependency-review, license-check, pin-check, release, release-please, verify-release, integration, pr-title, labeler, auto-merge, auto-assign, stale) |
+| CI workflows | 23 (ci, lint, extra-lint, codeql, gosec, semgrep, codacy, scorecard, osv-scanner, trivy, gitleaks, trufflehog, dependency-review, license-check, pin-check, release, release-please, verify-release, integration, pr-title, labeler, auto-merge, stale) |
 
 ## Methods not exposed
 
