@@ -27,6 +27,27 @@
     "labels": ["security"],
     "automerge": false
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Pins annotated with `# renovate: datasource=... depName=...` in workflows: `*_VERSION:` env vars (e.g. GO_VERSION), `version:` / `go-version:` action inputs, and one-per-line matrix entries (`- '1.27.5'` or `- go: '1.27.5'`). Comment lines may sit between the annotation and the value.",
+      "managerFilePatterns": ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)(?: packageName=(?<packageName>\\S+))?(?: versioning=(?<versioning>\\S+))?[^\\n]*\\n(?:[ \\t]*#[^\\n]*\\n)*[ \\t]*(?:-[ \\t]+(?:go:[ \\t]*)?|(?:[A-Za-z0-9_]*_VERSION|version|go-version):[ \\t]+)[\"']?(?<currentValue>[^\"'\\s]+)"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "`go install <module>/...@vX` lines annotated with `# renovate: datasource=... depName=...` in workflows and the Makefile. Comment lines may sit between the annotation and the command.",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/",
+        "/(^|/)Makefile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)(?: packageName=(?<packageName>\\S+))?(?: versioning=(?<versioning>\\S+))?[^\\n]*\\n(?:[ \\t]*#[^\\n]*\\n)*[ \\t]*(?:run:[ \\t]+)?(?:\\$\\(GO\\)|go) install [^@\\s]+@(?<currentValue>\\S+)"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "matchManagers": ["gomod"],
@@ -75,6 +96,29 @@
       "automerge": false,
       "labels": ["dependencies", "review-required"],
       "description": "gorilla/websocket carries the WS transport — require manual review"
+    },
+    {
+      "matchDatasources": ["golang-version"],
+      "groupName": "go toolchain",
+      "description": "CI Go toolchain pins (GO_VERSION env vars and the ci.yml build/test matrix), tracked by the regex customManagers above. Unrelated to the go.mod `go` directive, which stays disabled."
+    },
+    {
+      "matchDatasources": ["golang-version"],
+      "matchUpdateTypes": ["major", "minor"],
+      "automerge": false,
+      "description": "A new Go minor (e.g. 1.27 -> 1.28) moves the CI support window: the `go-oldstable` matrix leg, its allowedVersions rule below and the go.mod policy need a manual look. Patch releases still automerge."
+    },
+    {
+      "matchDatasources": ["golang-version"],
+      "matchDepNames": ["go-oldstable"],
+      "allowedVersions": "<1.27",
+      "description": "Keep the older leg of the ci.yml build/test matrix on Go 1.26.x (patch updates only). When moving the support window, bump the matrix entry and this bound together."
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["go", "github-releases"],
+      "groupName": "ci tools",
+      "description": "Pinned CI/dev tools (staticcheck, govulncheck, lefthook, go-licenses, slsa-verifier, gcov2lcov, editorconfig-checker) tracked by the regex customManagers above. golangci-lint's `version:` input in lint.yml needs no annotation: the github-actions manager already tracks it."
     }
   ],
   "prHourlyLimit": 4,

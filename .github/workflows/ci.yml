@@ -70,7 +70,15 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        go: ['1.26.12', '1.27.5']
+        # One annotated entry per line so Renovate's regex manager can
+        # bump each leg. The `go-oldstable` leg is held below the next
+        # minor by a packageRule in renovate.json; moving the support
+        # window (1.26 -> 1.27) stays a manual change.
+        go:
+          # renovate: datasource=golang-version depName=go-oldstable
+          - '1.26.12'
+          # renovate: datasource=golang-version depName=go
+          - '1.27.5'
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -87,10 +95,23 @@ jobs:
   test:
     name: test (go ${{ matrix.go }})
     runs-on: ubuntu-latest
+    env:
+      # Secrets can't be referenced in `if:` conditions; GitHub's documented
+      # workaround is a job-level env var. Expose only whether the Codacy
+      # token is set, not the token itself, to the steps of this job.
+      HAS_CODACY_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN != '' }}
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.26.12', '1.27.5']
+        # `coverage: true` marks the single leg that uploads coverage;
+        # gating on a flag rather than a version string keeps uploads
+        # running when Renovate bumps the Go versions below.
+        include:
+          # renovate: datasource=golang-version depName=go-oldstable
+          - go: '1.26.12'
+          # renovate: datasource=golang-version depName=go
+          - go: '1.27.5'
+            coverage: true
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -113,7 +134,7 @@ jobs:
           go test -race -coverprofile=coverage.txt -covermode=atomic \
                   -coverpkg="$PKGS" $TESTABLE
       - name: Upload coverage to Codecov
-        if: matrix.go == '1.25'
+        if: matrix.coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: ./coverage.txt
@@ -122,21 +143,23 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       - name: Convert Go coverage to LCOV for Codacy
-        if: matrix.go == '1.25' && env.CODACY_PROJECT_TOKEN != ''
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+        if: matrix.coverage && env.HAS_CODACY_TOKEN == 'true'
+        # Codacy-only; a failure here must not fail the required `test` job.
+        continue-on-error: true
         run: |
           set -euo pipefail
           # Codacy's reporter accepts LCOV / JaCoCo XML / Cobertura XML —
           # not Go's atomic-covermode format. Convert via jandelgado/gcov2lcov
           # (a single-binary Go tool) before upload.
+          # renovate: datasource=go depName=github.com/jandelgado/gcov2lcov
           go install github.com/jandelgado/gcov2lcov@v1.1.1
           gcov2lcov -infile coverage.txt -outfile coverage.lcov
 
       - name: Upload coverage to Codacy
-        if: matrix.go == '1.25' && env.CODACY_PROJECT_TOKEN != ''
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+        if: matrix.coverage && env.HAS_CODACY_TOKEN == 'true'
+        # Like Codecov's `fail_ci_if_error: false`: an upload or Codacy
+        # outage must not fail the required `test` job.
+        continue-on-error: true
         # Replaces the previous `bash <(curl -Ls ...)` install-on-every-run.
         # The official Action is SHA-pinned (Renovate keeps it current) and
         # satisfies Scorecard's PinnedDependenciesID instead of triggering it.

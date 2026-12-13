@@ -86,6 +86,9 @@ jobs:
         # on every run. This is a required check, so a breaking core
         # release would turn every PR red.
         with:
+          # Keep in step with the `tools` target in the Makefile;
+          # Renovate bumps both.
+          # renovate: datasource=github-releases depName=editorconfig-checker/editorconfig-checker
           version: v4.0.2
       - run: editorconfig-checker -config .editorconfig-checker.json
 

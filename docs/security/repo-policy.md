@@ -13,7 +13,6 @@ declared as files in the repo and applied automatically:
 | Path-based PR labels | [`.github/labeler.yml`](../../.github/labeler.yml) + [`labeler.yml`](../../.github/workflows/labeler.yml) workflow | `actions/labeler` on every PR |
 | Dependabot auto-merge (patch/minor) | [`.github/workflows/auto-merge.yml`](../../.github/workflows/auto-merge.yml) | `dependabot/fetch-metadata` + `gh pr merge --auto` |
 | Stale issue/PR triage | [`.github/workflows/stale.yml`](../../.github/workflows/stale.yml) | weekly cron |
-| Auto-assign reviewers on PRs | [`.github/auto_assign.yml`](../../.github/auto_assign.yml) + [`auto-assign.yml`](../../.github/workflows/auto-assign.yml) workflow | every PR |
 | Renovate (Go modules + GitHub Actions) | [`renovate.json`](../../renovate.json) | the Renovate GitHub App |
 | Dependabot (Go modules + GitHub Actions, fallback) | [`.github/dependabot.yml`](../../.github/dependabot.yml) | the built-in Dependabot |
 
@@ -126,7 +125,7 @@ Third-party actions allowed (all pinned by SHA in
 | `Signed-Releases` | `release.yml` signs SBOM with cosign and emits SLSA L3 provenance |
 | `Vulnerabilities` | Dependabot alerts + govulncheck CI job + OSV-Scanner |
 | `SAST` | CodeQL + gosec + staticcheck |
-| `Dangerous-Workflow` | The workflows that use `pull_request_target` (`labeler`, `auto-merge`, `auto-assign`, `pr-title`) only ever check out and execute the base branch — they never run untrusted PR-head code. Scorecard's heuristic is satisfied. |
+| `Dangerous-Workflow` | No workflow uses `pull_request_target` (GitHub blocks it on public repositories by default); `labeler`, `auto-merge` and `pr-title` run on `pull_request`, where fork PRs get a read-only token and no secrets. |
 | `Dependency-Update-Tool` | Renovate (primary) + Dependabot |
 | `Security-Policy` | `SECURITY.md` + `SECURITY-INSIGHTS.yml` |
 | `Fuzzing` | Native Go `Fuzz*` tests in `pkg/types`, `pkg/auth`, `pkg/errors`, `internal/jsonrpc` |

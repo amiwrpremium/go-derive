@@ -1,14 +1,14 @@
 # Continuous integration
 
-Twenty-four workflows under [`.github/workflows/`](../.github/workflows/).
+Twenty-three workflows under [`.github/workflows/`](../.github/workflows/).
 All actions are SHA-pinned with the version as a comment; Renovate keeps
 that pattern current. `pin-check.yml` enforces this on every push.
 
 Repo policy (settings, labels, branch + tag rulesets) is also expressed
 as files — see [security/repo-policy.md](./security/repo-policy.md) for
 the table of declarative surfaces (`.github/settings.yml`,
-`.github/rulesets/*.json`, `.github/labeler.yml`, `.github/auto_assign.yml`,
-`renovate.json`, `.github/dependabot.yml`).
+`.github/rulesets/*.json`, `.github/labeler.yml`, `renovate.json`,
+`.github/dependabot.yml`).
 
 The same checks run locally before code reaches CI — see
 [`lefthook.yml`](../lefthook.yml). `pre-commit` mirrors `fmt` + `vet` +
@@ -21,7 +21,7 @@ rollup (`build` + `vet` + `test -race` + `govulncheck`). Install with
 | Trigger | Workflows |
 |---|---|
 | push to `master` | ci, lint, extra-lint, codeql, gosec, semgrep, codacy, scorecard, osv-scanner, trivy, gitleaks, trufflehog, license-check, pin-check |
-| pull request | ci, lint, extra-lint, codeql, gosec, semgrep, codacy, osv-scanner, trivy, gitleaks, trufflehog, dependency-review, license-check, pin-check, pr-title, labeler, auto-assign |
+| pull request | ci, lint, extra-lint, codeql, gosec, semgrep, codacy, osv-scanner, trivy, gitleaks, trufflehog, dependency-review, license-check, pin-check, pr-title, labeler |
 | pull request from dependabot | auto-merge |
 | weekly cron | codeql, codacy, scorecard, osv-scanner, trivy, gitleaks, trufflehog, semgrep, verify-release, stale |
 | release published | release, verify-release |
@@ -37,8 +37,8 @@ Runs on every push and PR.
 |---|---|
 | `fmt` | `gofmt -l` (fail if any file is not formatted) |
 | `vet` | `go vet ./...` |
-| `build` | `go build` matrix on Linux/macOS/Windows × Go 1.25 + 1.26 |
-| `test` | `go test -race -coverprofile` matrix on Go 1.25 + 1.26; uploads to Codecov + Codacy |
+| `build` | `go build` matrix on Linux/macOS/Windows × Go 1.26 + 1.27 |
+| `test` | `go test -race -coverprofile` matrix on Go 1.26 + 1.27; the leg marked `coverage: true` (1.27) uploads to Codecov + Codacy, and an upload error never fails the job |
 | `govulncheck` | scans the dependency graph for known CVEs |
 | `tidy` | `go mod tidy` and fail if it produced a diff |
 | `examples` | `go build ./examples/...` (compiles all 91 programs) |
@@ -171,12 +171,13 @@ The release-please bump PRs themselves are skipped via the
 
 ### `labeler.yml`
 
-[`actions/labeler`](https://github.com/actions/labeler) v6 applies
+[`actions/labeler`](https://github.com/actions/labeler) applies
 `area:*` labels by changed-file path on every PR. Mapping lives in
 [`.github/labeler.yml`](../.github/labeler.yml); the label palette
 itself is declared in [`.github/settings.yml`](../.github/settings.yml).
-Runs on `pull_request_target` so PRs from forks are labelled too — only
-the base-branch workflow file runs, not PR-head code.
+Runs on `pull_request` (GitHub blocks `pull_request_target` on public
+repositories by default) and skips PRs from forks, whose read-only
+token can't add labels.
 
 ### `auto-merge.yml`
 
@@ -190,19 +191,13 @@ Auto-merges Dependabot PRs once the required checks are green:
 | any PR labeled `review-required` | leave alone (manual review) |
 
 Renovate handles its own auto-merge via `renovate.json`; this workflow
-only runs for `dependabot[bot]` actor.
-
-### `auto-assign.yml`
-
-Adds the maintainer as reviewer + the author as assignee on every
-human PR. Bots (`dependabot[bot]`, `renovate[bot]`,
-`release-please[bot]`, `github-actions[bot]`) are skipped via the
-job's `if:` condition. Config in
-[`.github/auto_assign.yml`](../.github/auto_assign.yml).
+only runs for `dependabot[bot]` actor. It runs on `pull_request`:
+Dependabot PRs come from branches of this repo, and the job's
+`permissions:` block gives their token the write scopes it needs.
 
 ### `stale.yml`
 
-`actions/stale` v10 weekly cron. Issues stale after 60 days, closed
+Weekly `actions/stale` cron. Issues stale after 60 days, closed
 14 days later; PRs stale after 30 days, closed 14 days later. Exempt
 labels: `security`, `release-blocker`, `pinned`, `good first issue`,
 `help wanted`. 30 operations per run (well under the default 1000).
@@ -249,6 +244,23 @@ trailing comment:
 
 Renovate's `helpers:pinGitHubActionDigestsToSemver` preset (in
 `renovate.json`) keeps both the SHA and the comment current when bumping.
+
+Version pins that aren't `uses:` refs (the Go toolchain in `GO_VERSION`
+and the `ci.yml` matrix, `go install …@vX` tools, an action's `version:`
+input, the `Makefile`'s pinned tools) carry an annotation that the regex
+`customManagers` in `renovate.json` read:
+
+```yaml
+env:
+  # renovate: datasource=golang-version depName=go
+  GO_VERSION: '1.27.5'
+```
+
+Comment lines may sit between the annotation and the value. A pin
+without the annotation is invisible to Renovate. The older Go leg of
+the `ci.yml` matrix uses `depName=go-oldstable`, which a `packageRule`
+holds on its minor (1.26.x); a new Go minor isn't automerged, because
+moving the support window is a manual change.
 
 `grep -E "uses: [^@]+@v[0-9]+( |$)" .github/workflows/*.yml` should
 return nothing. The `pin-check.yml` workflow enforces this on every

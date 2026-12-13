@@ -1,13 +1,17 @@
 name: labeler
 
-# Apply path-based labels (`area:auth`, `area:rest`, …) to every PR.
-# The mapping lives in `.github/labeler.yml`; the label palette is
-# declared in `.github/settings.yml`. Runs on `pull_request_target`
-# so it can label PRs from forks (the workflow file from base, not
-# the PR head, runs — never executes untrusted PR code).
+# Apply path-based labels (`area:auth`, `area:rest`, …) to every PR
+# opened from a branch of this repo (the maintainer's, Renovate's,
+# Dependabot's). The mapping lives in `.github/labeler.yml`; the label
+# palette is declared in `.github/settings.yml`.
+#
+# `pull_request`, not `pull_request_target`: GitHub now blocks
+# `pull_request_target` on public repositories by default, so the run
+# never started. A fork PR's `pull_request` token is read-only and can't
+# add labels, so the job skips fork PRs instead of failing on them.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
@@ -17,6 +21,7 @@ permissions:
 jobs:
   label:
     name: apply labels
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Harden runner

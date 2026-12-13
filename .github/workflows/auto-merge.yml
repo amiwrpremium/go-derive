@@ -14,12 +14,15 @@ name: auto-merge
 # actually merges once `required` (the ci.yml rollup) and the other
 # required checks are green.
 #
-# `pull_request_target` runs the workflow file from the base branch
-# (not the PR head), so it has the secrets and write permission it
-# needs without executing untrusted code.
+# `pull_request`, not `pull_request_target`: GitHub now blocks
+# `pull_request_target` on public repositories by default, so the run
+# never started. Dependabot PRs come from branches of this repo, and
+# for Dependabot-triggered `pull_request` runs the GITHUB_TOKEN gets
+# the write scopes the job's `permissions:` block asks for (the setup
+# `dependabot/fetch-metadata` documents). No other secret is needed.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, labeled]
 
 permissions:

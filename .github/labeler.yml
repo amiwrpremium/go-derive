@@ -1,7 +1,8 @@
-# Path-based PR labels — consumed by actions/labeler@v6.
+# Path-based PR labels — consumed by actions/labeler (see
+# `.github/workflows/labeler.yml`).
 #
 # Each top-level key is a label name (must exist in
-# `.github/settings.yml`). The match object uses v6 syntax:
+# `.github/settings.yml`). The match object uses the v5+ syntax:
 # `changed-files: [{ any-glob-to-any-file: [...] }]` — at least
 # one of the listed globs must match at least one changed file.
 #
