@@ -7,6 +7,34 @@ guidelines.
 This file is maintained by [release-please](https://github.com/googleapis/release-please);
 do not edit it by hand.
 
+## [0.27.4](https://github.com/amiwrpremium/go-derive/compare/v0.27.3...v0.27.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* **transport:** stop reconnect after Close and fix ws subscription lifecycle ([#198](https://github.com/amiwrpremium/go-derive/issues/198)) ([d1d70a8](https://github.com/amiwrpremium/go-derive/commit/d1d70a8979db93f1227bce02985d81a0a503670f))
+
+
+### Dependencies
+
+* **deps:** update github actions ([#190](https://github.com/amiwrpremium/go-derive/issues/190)) ([832e8b5](https://github.com/amiwrpremium/go-derive/commit/832e8b509761ae53fd0361e83ac06f7c989a0802))
+* **deps:** update github actions ([#191](https://github.com/amiwrpremium/go-derive/issues/191)) ([c56b4f5](https://github.com/amiwrpremium/go-derive/commit/c56b4f51585d159c46dd37cba9b0b969732a35ec))
+* **deps:** update github actions (major) ([#192](https://github.com/amiwrpremium/go-derive/issues/192)) ([67d2201](https://github.com/amiwrpremium/go-derive/commit/67d22013195ecdc78cf6c98378f7cabb77f5ea93))
+* **deps:** update go modules (non-major) ([#195](https://github.com/amiwrpremium/go-derive/issues/195)) ([f268996](https://github.com/amiwrpremium/go-derive/commit/f26899630283f594f977669bd506cafe92159e01))
+* **deps:** update module github.com/ethereum/go-ethereum to v1.17.11 ([#194](https://github.com/amiwrpremium/go-derive/issues/194)) ([dc5a309](https://github.com/amiwrpremium/go-derive/commit/dc5a3093a4ece1daadb0e8ed2a7b150495ff769b))
+* revert gorilla/websocket to v1.5.3 ([#203](https://github.com/amiwrpremium/go-derive/issues/203)) ([aea79f1](https://github.com/amiwrpremium/go-derive/commit/aea79f1de6f5a3f7c0194924ce5f1ea62f60e6ce))
+
+
+### Tests
+
+* update integration tests to current method signatures ([#200](https://github.com/amiwrpremium/go-derive/issues/200)) ([13e77f6](https://github.com/amiwrpremium/go-derive/commit/13e77f6ccf09565667c882a264d04515c96cadfc))
+
+
+### Continuous Integration
+
+* let Renovate manage Go toolchain pins; fix coverage upload ([#204](https://github.com/amiwrpremium/go-derive/issues/204)) ([379d2f8](https://github.com/amiwrpremium/go-derive/commit/379d2f8ad6fa276b7ae478ce16c4e7f3f946dc65))
+* move CI to Go 1.27.5 and pin lint tools ([#196](https://github.com/amiwrpremium/go-derive/issues/196)) ([0a98a2b](https://github.com/amiwrpremium/go-derive/commit/0a98a2bf943ce4ae2549c35951512652b5318c19))
+
 ## [0.27.3](https://github.com/amiwrpremium/go-derive/compare/v0.27.2...v0.27.3) (2026-05-25)
 
 
