@@ -243,7 +243,7 @@ jobs:
         # dependency predates the final encoding/json/v2 API), so CI uses
         # the /v2 module. `lefthook dump` behaves the same on v2.
         # renovate: datasource=go depName=github.com/evilmartians/lefthook/v2
-        run: go install github.com/evilmartians/lefthook/v2@v2.3.2
+        run: go install github.com/evilmartians/lefthook/v2@v2.3.3
       - name: Validate lefthook.yml
         # `dump` reads + parses the config; non-zero exit on any schema or
         # YAML error. Cheaper than `lefthook install` and runs without a
