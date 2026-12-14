@@ -102,10 +102,10 @@ jobs:
       - name: Generate license inventory
         run: |
           set -euo pipefail
-          # renovate: datasource=go depName=github.com/google/go-licenses
-          # Pinned to the latest v1 release. v2.x renamed the module path
-          # to github.com/google/go-licenses/v2 — a separate migration.
-          go install github.com/google/go-licenses@v1.6.0
+          # renovate: datasource=go depName=github.com/google/go-licenses/v2
+          # v2+ lives at the /v2 module path; `go install` rejects the bare
+          # path at a v2 tag ("post-v2 module path").
+          go install github.com/google/go-licenses/v2@v2.0.1
           go-licenses csv ./... > go-derive-licenses.csv 2>go-derive-licenses.log || true
           # The `|| true` swallows missing-license warnings on standard library
           # imports; the CSV captures every reportable license.
