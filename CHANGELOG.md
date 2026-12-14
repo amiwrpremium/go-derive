@@ -7,6 +7,15 @@ guidelines.
 This file is maintained by [release-please](https://github.com/googleapis/release-please);
 do not edit it by hand.
 
+## [0.27.5](https://github.com/amiwrpremium/go-derive/compare/v0.27.4...v0.27.5) (2026-12-14)
+
+
+### Dependencies
+
+* **deps:** update module github.com/evilmartians/lefthook/v2 to v2.3.3 ([#209](https://github.com/amiwrpremium/go-derive/issues/209)) ([6442b86](https://github.com/amiwrpremium/go-derive/commit/6442b8638005dbca51d61bcda198efb622399946))
+* **deps:** update module github.com/google/go-licenses to v2 ([#207](https://github.com/amiwrpremium/go-derive/issues/207)) ([723d27e](https://github.com/amiwrpremium/go-derive/commit/723d27e6a0730c69faca383273ceac42247ba1b9))
+* **deps:** update reviewdog/action-actionlint action to v1.85.1 ([#206](https://github.com/amiwrpremium/go-derive/issues/206)) ([53cc362](https://github.com/amiwrpremium/go-derive/commit/53cc3625e71cd6513ed574fa640075e441ce6fda))
+
 ## [0.27.4](https://github.com/amiwrpremium/go-derive/compare/v0.27.3...v0.27.4) (2026-12-13)
 
 
