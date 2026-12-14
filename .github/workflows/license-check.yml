@@ -45,7 +45,7 @@ jobs:
         # renovate: datasource=go depName=github.com/google/go-licenses
         # Pinned to the latest v1 release. v2.x renamed the module path
         # to github.com/google/go-licenses/v2 — a separate migration.
-        run: go install github.com/google/go-licenses@v1.6.0
+        run: go install github.com/google/go-licenses@v2.0.1
 
       - name: Allow-list check
         # `check` exits non-zero if any dep falls outside the allow-list.
