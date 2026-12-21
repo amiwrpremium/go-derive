@@ -57,6 +57,15 @@
 
 A Go SDK for the [Derive](https://docs.derive.xyz/) exchange (formerly Lyra) — a layer-2 derivatives venue with perps, options, and spot.
 
+> [!IMPORTANT]
+> **This release line targets Derive's v2 API.** Derive has
+> replaced it with the v3 API (`api.derive.xyz/v3`, settled
+> on Ethereum), and the v2 endpoints this SDK calls
+> (`api.lyra.finance`, `api-demo.lyra.finance`) are currently
+> unreachable. `v0.27.x` is the last release line for v2; a
+> port to v3 is planned. See Derive's
+> [migration guide](https://docs.derive.xyz/migrating/v3-improvements).
+
 Covers REST (public + private), WebSocket (public + private + subscriptions), and EIP-712 order signing with session keys.
 
 **Out of scope:** on-chain operations (deposit, withdraw, session-key
