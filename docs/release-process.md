@@ -116,6 +116,14 @@ GitHub's anti-loop protection does NOT trigger
 set, releases auto-fire `release.yml`; without it, every release
 needs the dispatch above.
 
+`verify-release.yml` starts on its own only after a release-triggered
+`release.yml` run succeeds, so after any manual dispatch, re-verify the
+assets yourself:
+
+```bash
+gh workflow run verify-release.yml -R amiwrpremium/go-derive -f tag=vX.Y.Z
+```
+
 ## Versioning
 
 The SDK is at `0.x` while the API surface is still evolving. Per Go's
