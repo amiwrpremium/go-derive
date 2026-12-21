@@ -270,10 +270,15 @@ jobs:
       - name: Verify all required checks succeeded
         env:
           RESULT: ${{ join(needs.*.result, ',') }}
+        # Only `success` passes. Anything else fails the gate: failure,
+        # cancelled, `abandoned` (a matrix leg no hosted runner picked up),
+        # an empty value, or any result GitHub adds later. `skipped` fails
+        # too: no job above has an `if:` and this workflow has no path
+        # filter, so a skipped job never ran and must not count as passed.
         run: |
           set -euo pipefail
-          if echo "$RESULT" | grep -qE '(failure|cancelled)'; then
-            echo "::error::a required check failed: $RESULT"
+          if [[ ! "$RESULT" =~ ^success(,success)*$ ]]; then
+            echo "::error::a required check did not succeed: ${RESULT:-<no results>}"
             exit 1
           fi
           echo "all required checks passed: $RESULT"
