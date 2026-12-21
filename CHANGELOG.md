@@ -7,6 +7,14 @@ guidelines.
 This file is maintained by [release-please](https://github.com/googleapis/release-please);
 do not edit it by hand.
 
+## [0.27.6](https://github.com/amiwrpremium/go-derive/compare/v0.27.5...v0.27.6) (2026-12-21)
+
+
+### Continuous Integration
+
+* fail required checks rollup on any non-success result ([#216](https://github.com/amiwrpremium/go-derive/issues/216)) ([a5bc147](https://github.com/amiwrpremium/go-derive/commit/a5bc147ae536e9303df8adcbc5bd5fd17815330f))
+* run verify-release after release.yml finishes ([#215](https://github.com/amiwrpremium/go-derive/issues/215)) ([d352e07](https://github.com/amiwrpremium/go-derive/commit/d352e07e9258994925eb31c412e37f7db174ea50))
+
 ## [0.27.5](https://github.com/amiwrpremium/go-derive/compare/v0.27.4...v0.27.5) (2026-12-21)
 
 
