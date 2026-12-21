@@ -10,8 +10,21 @@ name: verify-release
 # publish time).
 
 on:
-  release:
-    types: [published]
+  # Run after release.yml finishes rather than on `release: published`.
+  # Both used to fire on publish, and the SLSA generator uploads
+  # go-derive.intoto.jsonl 1-2 minutes later, so the release-time run
+  # failed for v0.27.4 and v0.27.5. workflow_run fires only from the
+  # default branch's copy of this file; the jobs' `if:` keeps successful,
+  # release-triggered release.yml runs, whose head_branch is the tag.
+  # After a manual release.yml retry (workflow_dispatch), dispatch this
+  # workflow with `tag` instead.
+  # zizmor dangerous-triggers is ignored: the trigger is our own
+  # release.yml (release events or maintainer dispatch, never fork PRs),
+  # nothing from the triggering run is checked out or executed, and
+  # head_branch goes through the tag regex before use.
+  workflow_run:  # zizmor: ignore[dangerous-triggers]
+    workflows: [release]
+    types: [completed]
   schedule:
     - cron: '23 7 * * 1'  # Mondays at 07:23 UTC — re-verify weekly
   # The optional `tag` input is validated against the canonical SemVer
@@ -41,6 +54,12 @@ env:
 jobs:
   cosign-verify:
     name: cosign verify
+    # workflow_run: only after a successful, release-triggered release.yml
+    # run, i.e. once every release asset has been uploaded.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'release')
     runs-on: ubuntu-latest
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -52,24 +71,26 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
-          REL_TAG: ${{ github.event.release.tag_name }}
+          # Set only for workflow_run: the tag release.yml ran for.
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
           if [ -n "$INPUT_TAG" ]; then
-            # Reject anything that isn't a canonical SemVer tag so the
-            # input can't smuggle shell metacharacters, path traversal,
-            # or arbitrary git refs into the downstream gh-release-download
-            # / verifier commands.
-            if ! [[ "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
-              echo "::error::Invalid tag format: '$INPUT_TAG' (expected vX.Y.Z[-pre])"
-              exit 1
-            fi
             tag="$INPUT_TAG"
-          elif [ -n "$REL_TAG" ]; then
-            tag="$REL_TAG"
+          elif [ -n "$RUN_TAG" ]; then
+            tag="$RUN_TAG"
           else
             tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' \
                   --repo amiwrpremium/go-derive)
+          fi
+          # Reject anything that isn't a canonical SemVer tag so neither
+          # the dispatch input nor the triggering run's head_branch can
+          # smuggle shell metacharacters, path traversal, or arbitrary
+          # git refs into the downstream gh-release-download / verifier
+          # commands.
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid tag format: '$tag' (expected vX.Y.Z[-pre])"
+            exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -115,6 +136,12 @@ jobs:
 
   slsa-verify:
     name: slsa verify
+    # workflow_run: only after a successful, release-triggered release.yml
+    # run, i.e. once every release asset has been uploaded.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'release')
     runs-on: ubuntu-latest
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -133,24 +160,26 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
-          REL_TAG: ${{ github.event.release.tag_name }}
+          # Set only for workflow_run: the tag release.yml ran for.
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
           if [ -n "$INPUT_TAG" ]; then
-            # Reject anything that isn't a canonical SemVer tag so the
-            # input can't smuggle shell metacharacters, path traversal,
-            # or arbitrary git refs into the downstream gh-release-download
-            # / verifier commands.
-            if ! [[ "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
-              echo "::error::Invalid tag format: '$INPUT_TAG' (expected vX.Y.Z[-pre])"
-              exit 1
-            fi
             tag="$INPUT_TAG"
-          elif [ -n "$REL_TAG" ]; then
-            tag="$REL_TAG"
+          elif [ -n "$RUN_TAG" ]; then
+            tag="$RUN_TAG"
           else
             tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' \
                   --repo amiwrpremium/go-derive)
+          fi
+          # Reject anything that isn't a canonical SemVer tag so neither
+          # the dispatch input nor the triggering run's head_branch can
+          # smuggle shell metacharacters, path traversal, or arbitrary
+          # git refs into the downstream gh-release-download / verifier
+          # commands.
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid tag format: '$tag' (expected vX.Y.Z[-pre])"
+            exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 

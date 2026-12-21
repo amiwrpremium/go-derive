@@ -24,8 +24,9 @@ rollup (`build` + `vet` + `test -race` + `govulncheck`). Install with
 | pull request | ci, lint, extra-lint, codeql, gosec, semgrep, codacy, osv-scanner, trivy, gitleaks, trufflehog, dependency-review, license-check, pin-check, pr-title, labeler |
 | pull request from dependabot | auto-merge |
 | weekly cron | codeql, codacy, scorecard, osv-scanner, trivy, gitleaks, trufflehog, semgrep, verify-release, stale |
-| release published | release, verify-release |
-| manual dispatch | integration, scorecard, release, stale |
+| release published | release |
+| `release` workflow completed | verify-release |
+| manual dispatch | integration, scorecard, release, verify-release, stale |
 
 ## Workflow details
 
@@ -134,9 +135,16 @@ action ref isn't a 40-char SHA pin. Fast — no external tools needed.
 
 ### `verify-release.yml`
 
-After a release publishes (and weekly), re-verifies the cosign
-signatures and the SLSA L3 provenance on the release artifacts.
-Catches retroactive tampering of release assets.
+After `release.yml` finishes for a published release (and weekly),
+re-verifies the cosign signatures and the SLSA L3 provenance on the
+release artifacts. Catches retroactive tampering of release assets.
+
+It triggers on `workflow_run` of the `release` workflow rather than on
+`release: published`, because the SLSA provenance is only uploaded once
+`release.yml` is nearly done; a run started at publish time could not
+find `go-derive.intoto.jsonl`. Only successful, release-triggered
+`release.yml` runs start a verification. After a manual `release.yml`
+retry, dispatch `verify-release.yml` with that `tag`.
 
 ### `release.yml`
 
