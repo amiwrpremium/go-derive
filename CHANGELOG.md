@@ -7,6 +7,24 @@ guidelines.
 This file is maintained by [release-please](https://github.com/googleapis/release-please);
 do not edit it by hand.
 
+## [0.27.5](https://github.com/amiwrpremium/go-derive/compare/v0.27.4...v0.27.5) (2026-12-21)
+
+
+### Dependencies
+
+* **deps:** update dependency editorconfig-checker/editorconfig-checker to v4.1.0 ([#211](https://github.com/amiwrpremium/go-derive/issues/211)) ([31c014a](https://github.com/amiwrpremium/go-derive/commit/31c014a391911643326f131bc0f5176c1746acbf))
+* **deps:** update github actions ([#210](https://github.com/amiwrpremium/go-derive/issues/210)) ([7b8520c](https://github.com/amiwrpremium/go-derive/commit/7b8520cdf0594f941404b1a46b51bd2a56f84eab))
+* **deps:** update github actions ([#212](https://github.com/amiwrpremium/go-derive/issues/212)) ([ccf268d](https://github.com/amiwrpremium/go-derive/commit/ccf268d2abfdd2166658ca7ba04b14c9ec7485e6))
+* **deps:** update golangci/golangci-lint-action action to v10 ([#213](https://github.com/amiwrpremium/go-derive/issues/213)) ([1067d91](https://github.com/amiwrpremium/go-derive/commit/1067d914aeb70c0f9569b2534cd49f9889ce1e38))
+* **deps:** update module github.com/evilmartians/lefthook/v2 to v2.3.3 ([#209](https://github.com/amiwrpremium/go-derive/issues/209)) ([6442b86](https://github.com/amiwrpremium/go-derive/commit/6442b8638005dbca51d61bcda198efb622399946))
+* **deps:** update module github.com/google/go-licenses to v2 ([#207](https://github.com/amiwrpremium/go-derive/issues/207)) ([723d27e](https://github.com/amiwrpremium/go-derive/commit/723d27e6a0730c69faca383273ceac42247ba1b9))
+* **deps:** update reviewdog/action-actionlint action to v1.85.1 ([#206](https://github.com/amiwrpremium/go-derive/issues/206)) ([53cc362](https://github.com/amiwrpremium/go-derive/commit/53cc3625e71cd6513ed574fa640075e441ce6fda))
+
+
+### Documentation
+
+* note that v0.27.x targets Derive's v2 API ([#214](https://github.com/amiwrpremium/go-derive/issues/214)) ([923e658](https://github.com/amiwrpremium/go-derive/commit/923e65868bbb5b81f694e144b8a39690af894453))
+
 ## [0.27.4](https://github.com/amiwrpremium/go-derive/compare/v0.27.3...v0.27.4) (2026-12-13)
 
 
