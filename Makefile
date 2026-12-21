@@ -68,7 +68,7 @@ tools:
 	$(GO) install github.com/rhysd/actionlint/cmd/actionlint@latest
 # Pinned to match extra-lint.yml; Renovate bumps both.
 # renovate: datasource=github-releases depName=editorconfig-checker/editorconfig-checker
-	$(GO) install github.com/editorconfig-checker/editorconfig-checker/v4/cmd/editorconfig-checker@v4.0.2
+	$(GO) install github.com/editorconfig-checker/editorconfig-checker/v4/cmd/editorconfig-checker@v4.1.0
 	@command -v markdownlint-cli2 >/dev/null 2>&1 || echo "Note: markdownlint-cli2 needs Node — run 'npm i -g markdownlint-cli2'"
 	@command -v yamllint           >/dev/null 2>&1 || echo "Note: yamllint needs Python — run 'pip install --user yamllint'"
 	@command -v typos              >/dev/null 2>&1 || echo "Note: typos needs Rust — run 'cargo install typos-cli' (or 'brew install typos-cli')"
