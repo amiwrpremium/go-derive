@@ -43,7 +43,7 @@ Runs on every push and PR.
 | `tidy` | `go mod tidy` and fail if it produced a diff |
 | `examples` | `go build ./examples/...` (compiles all 91 programs) |
 | `hooks-config` | `lefthook dump` — validates `lefthook.yml` parses |
-| `required` | rollup that `needs:` every job above. Branch protection requires only this one check |
+| `required` | rollup that `needs:` every job above and passes only if every one of them reports `success` (`skipped`, `cancelled`, an abandoned matrix leg and any other result fail it). Branch protection requires only this one check |
 
 ### `lint.yml`
 
